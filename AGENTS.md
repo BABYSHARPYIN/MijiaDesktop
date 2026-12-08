@@ -1,0 +1,74 @@
+# MijiaDesktop — agent guide
+
+Unofficial Mi Home desktop: a Python API around `mijiaAPI`, a Chinese web UI, and a Tauri 2 macOS shell that loads that UI. License: GPL-3.0-or-later.
+
+Default mode is **mock**. It never calls Xiaomi. Set `MIJIA_DESKTOP_MODE=live` only when a human is present to scan the QR code.
+
+## One-command setup and run
+
+```bash
+./scripts/agent-bootstrap.sh
+./scripts/agent-dev.sh
+```
+
+- API: http://127.0.0.1:8787
+- Web: http://127.0.0.1:5173
+- Mock login: open the web UI and press **模拟米家 App 扫码**
+
+Tests (no Xiaomi account):
+
+```bash
+./scripts/smoke.sh
+```
+
+Other entry points: `make bootstrap`, `make dev`, `make test`, `make build-web`, `make build-mac`.
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `apps/api/mijia_desktop` | FastAPI process. `mock_backend.py` for demo/CI, `live_backend.py` for mijiaAPI |
+| `apps/api/mijia_desktop/experimental` | Optional camera helper adapter. No micam source |
+| `apps/web` | Vite + React UI |
+| `apps/desktop` | Tauri 2 shell |
+| `docs/specs` | Product decisions |
+| `IMPLEMENTATION_PLAN.md` | What v0.1 includes and what is later |
+| `.agent/work` | Work units. One branch per unit |
+| `docs/loops/shape-craft-reflect.md` | How to iterate |
+
+## Live account
+
+```bash
+MIJIA_DESKTOP_MODE=live ./scripts/agent-dev.sh
+```
+
+QR login writes `~/.config/mijia-api/auth.json` (override with `MIJIA_AUTH_PATH`). The same file works with the `mijiaAPI` CLI. Logout deletes that file.
+
+Do not print auth JSON, passToken, or serviceToken. Do not add HTTP paths that mijiaAPI does not already call.
+
+## Cameras
+
+Mock cameras stream generated JPEG from this process. CI covers open, quality, mute flag, drag-to-PTZ, and close.
+
+Live cameras:
+
+1. If `MIJIA_DESKTOP_CAMERA_HELPER` or `MIJIA_DESKTOP_MICAM_JAR` is set, start that local program and proxy only a loopback URL. See `apps/api/mijia_desktop/experimental/README.md`.
+2. Else, if the device spec from `get_device_info` lists a start-hls/rtsp/p2p action, call it through mijiaAPI. Say plainly when the result is likely LAN-only.
+3. Else return `camera_relay_unavailable`. The page shows that error. PTZ still works when the spec declares a directional action.
+
+Do not vendor eugeneRover/micam. It has no license. Do not reimplement its relay protocol in this repo.
+
+Real-account check (human, not CI): live login, open an online camera, confirm the transport badge (`helper` or `spec-http` / `spec-rtsp`), switch 流畅/高清, mute, fullscreen, drag if the spec has PTZ, close the window and confirm the helper process exits.
+
+## Iteration loop
+
+Read `docs/loops/shape-craft-reflect.md`. For each change:
+
+1. Add or update a work unit in `.agent/work/WU-xxx.md` from `TEMPLATE.md`.
+2. Branch `work/<id>-<slug>` (humans and later agents). This v0.1 snapshot was asked to land on `main`.
+3. Implement only that unit. Run `./scripts/smoke.sh`.
+4. Commit with a conventional message. Do not commit `.venv`, `node_modules`, or auth files.
+
+## Docker
+
+`docker compose up --build` serves the mock UI on port 8080 and the API on 8787. Docker is optional; this environment may not have the daemon.

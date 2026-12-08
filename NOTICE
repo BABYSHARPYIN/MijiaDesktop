@@ -1,0 +1,22 @@
+MijiaDesktop
+Copyright (C) 2026 MijiaDesktop contributors
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+MijiaDesktop is an unofficial client. It is not affiliated with Xiaomi,
+Mi Home, or 米家. Names of Xiaomi products are used only to identify
+compatibility. Use is at your own risk and subject to Xiaomi's terms.
+
+Third-party notices: see THIRD_PARTY.md.
+Camera relay: apps/api/mijia_desktop/experimental/README.md

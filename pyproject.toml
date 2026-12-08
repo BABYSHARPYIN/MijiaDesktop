@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mijia-desktop"
+version = "0.1.0"
+description = "Unofficial web and macOS client for Xiaomi Mi Home"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "GPL-3.0-or-later" }
+authors = [{ name = "MijiaDesktop contributors" }]
+dependencies = [
+  "mijiaAPI>=5,<6",
+  "fastapi>=0.115,<1",
+  "uvicorn>=0.32,<1",
+  "pillow>=10,<12",
+  "qrcode>=7,<9",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27"]
+
+[project.scripts]
+mijia-desktop = "mijia_desktop.main:main"
+
+[tool.setuptools.packages.find]
+where = ["apps/api"]
+
+[tool.pytest.ini_options]
+testpaths = ["apps/api/tests"]
+
+[tool.setuptools.package-data]
+mijia_desktop = ["experimental/README.md"]

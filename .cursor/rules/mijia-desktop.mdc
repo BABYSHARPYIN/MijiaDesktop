@@ -1,0 +1,10 @@
+---
+description: MijiaDesktop agent conventions
+alwaysApply: true
+---
+
+- Read AGENTS.md before changing behavior.
+- Default to mock mode. Do not call Xiaomi from tests.
+- Do not add private camera endpoints or vendor eugeneRover/micam.
+- Keep UI copy in Chinese. Product name is MijiaDesktop, package mijia-desktop.
+- Run ./scripts/smoke.sh before claiming a fix.
