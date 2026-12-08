@@ -15,6 +15,8 @@ English, short: unofficial web + macOS shell for your own Mi Home account. Mock 
 
 浏览器打开 http://127.0.0.1:5173 。默认是演示模式，点「模拟米家 App 扫码」。接口在 http://127.0.0.1:8787 。
 
+macOS 自带的 `python3` 经常是 3.9，不能装这个项目。安装脚本会依次尝试 `python3.12`、`python3.11`、Homebrew 路径和 `uv`，最后才用 `python3`，并且要求 3.10 或更新。没有合适的解释器时会直接说明怎么装。
+
 也可以：`make bootstrap` 然后 `make dev`。
 
 测试（不需要米家账号）：
@@ -56,7 +58,19 @@ mijiaAPI 没有视频接口。三条路：
 
 ## macOS
 
-壳在 `apps/desktop`（Tauri 2）。Linux 上 `./scripts/build-mac.sh` 只打印 Mac 上的步骤。Mac 上同一条命令会打网页包并调用 `tauri build`。打包后的窗口访问本机 `127.0.0.1:8787`，需要 API 先在跑。开发时也可以只用浏览器。
+双击安装后的 App 会自己在 `127.0.0.1:8787` 启动捆绑的接口，退出时关掉。第一次打开是演示模式，不需要网络。登录页可以改成真实米家扫码；这个选择写在 `~/.config/mijia-desktop/mode`。环境变量 `MIJIA_DESKTOP_MODE` 仍然优先。
+
+在 Mac 上打包（需要 Xcode 命令行工具、Rust 1.92 或更新、Node、Python 3.10 或更新）：
+
+```bash
+xcode-select --install
+./scripts/agent-bootstrap.sh
+./scripts/build-mac.sh
+```
+
+脚本结束时会打印 `.app` 和 `.dmg` 的路径，通常在 `apps/desktop/src-tauri/target/release/bundle/`。不要把 DMG 或 PyInstaller 产物提交进 git。Linux 和 GitHub 的 `ubuntu-latest` 打不出这个二进制。发布步骤见 [docs/PUBLISH.md](docs/PUBLISH.md)：Actions 里的 `macos-dmg` 可在 Apple Silicon 上构建并挂到 Release，Intel 需要在 Intel Mac 上本地构建再上传。
+
+未签名的 DMG 第一次打开若被系统拦住：在「访达」里对 App 按住 Control 再点「打开」，或执行 `xattr -dr com.apple.quarantine` 指向那个 `.app`。开发时仍可以只开浏览器，或先 `./scripts/agent-dev.sh` 再 `npm run dev --prefix apps/desktop`。
 
 ## Docker
 
@@ -76,4 +90,4 @@ docker compose up --build
 
 MijiaDesktop 与小米、米家没有隶属关系。不要用它查看你没有权限的设备。
 
-v0.1 不做：Windows 托盘小部件、云录像回放、双向对讲、覆盖每一个型号。公开仓库目标见 [docs/PUBLISH.md](docs/PUBLISH.md)。
+v0.1 不做：Windows 托盘小部件、云录像回放、双向对讲、覆盖每一个型号、公证过的安装包。公开仓库和 DMG 上传见 [docs/PUBLISH.md](docs/PUBLISH.md)。

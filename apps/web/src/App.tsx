@@ -27,15 +27,48 @@ export function App() {
   const [detail, setDetail] = useState<Device | null>(null);
   const [camera, setCamera] = useState<Device | null>(null);
   const [theme, setTheme] = useState<ThemeChoice>(readTheme());
+  const [connectError, setConnectError] = useState("");
   const finishLogin = useCallback(() => setAuthed(true), []);
+  const switchMode = useCallback(async (mode: "mock" | "live") => {
+    const next = await api.setMode(mode);
+    setMeta(next);
+    try {
+      const session = await api.session();
+      setAuthed(session.authenticated);
+    } catch {
+      setAuthed(false);
+    }
+    setDetail(null);
+    setCamera(null);
+  }, []);
 
   useEffect(() => watchSystemTheme(theme), [theme]);
 
   useEffect(() => {
-    api.meta().then(setMeta).catch(() => setMeta(null));
-    api.session()
-      .then((session) => setAuthed(session.authenticated))
-      .finally(() => setReady(true));
+    let stop = false;
+    async function connect() {
+      for (let attempt = 0; attempt < 40 && !stop; attempt += 1) {
+        try {
+          const [nextMeta, session] = await Promise.all([api.meta(), api.session()]);
+          if (stop) return;
+          setMeta(nextMeta);
+          setAuthed(session.authenticated);
+          setConnectError("");
+          setReady(true);
+          return;
+        } catch {
+          await new Promise((resolve) => window.setTimeout(resolve, 750));
+        }
+      }
+      if (!stop) {
+        setConnectError("没有连上本机接口 127.0.0.1:8787。");
+        setReady(true);
+      }
+    }
+    connect();
+    return () => {
+      stop = true;
+    };
   }, []);
 
   function chooseTheme(next: ThemeChoice) {
@@ -46,8 +79,21 @@ export function App() {
   if (!ready) {
     return <main className="login-wrap"><p className="sub">正在连接本机服务…</p></main>;
   }
+  if (connectError) {
+    return (
+      <main className="login-wrap">
+        <section className="login">
+          <h1>MijiaDesktop</h1>
+          <p className="status bad">{connectError}</p>
+          <p className="sub">
+            安装版会在打开时启动本机接口，并在退出时关掉它。开发时请先运行 ./scripts/agent-dev.sh。日志在 ~/Library/Logs/MijiaDesktop/api.log。
+          </p>
+        </section>
+      </main>
+    );
+  }
   if (!authed) {
-    return <Login meta={meta} onDone={finishLogin} />;
+    return <Login meta={meta} onDone={finishLogin} onSwitchMode={switchMode} />;
   }
 
   return (
@@ -76,6 +122,7 @@ export function App() {
             meta={meta}
             theme={theme}
             onTheme={chooseTheme}
+            onMode={switchMode}
             onLogout={() => {
               setAuthed(false);
               setDetail(null);

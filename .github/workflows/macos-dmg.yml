@@ -1,0 +1,42 @@
+# Apple Silicon DMG. ubuntu-latest cannot produce this binary.
+# Run it by hand (workflow_dispatch) or by publishing a GitHub Release.
+name: macos-dmg
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  dmg:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Bootstrap and build the DMG
+        run: |
+          ./scripts/agent-bootstrap.sh
+          ./scripts/build-mac.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MijiaDesktop-dmg-${{ runner.arch }}
+          path: apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+      - name: Attach the DMG to the GitHub Release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg)
+          gh release upload "${{ github.event.release.tag_name }}" "${files[@]}" --clobber

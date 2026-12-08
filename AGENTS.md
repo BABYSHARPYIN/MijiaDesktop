@@ -2,7 +2,7 @@
 
 Unofficial Mi Home desktop: a Python API around `mijiaAPI`, a Chinese web UI, and a Tauri 2 macOS shell that loads that UI. License: GPL-3.0-or-later.
 
-Default mode is **mock**. It never calls Xiaomi. Set `MIJIA_DESKTOP_MODE=live` only when a human is present to scan the QR code.
+Default mode is **mock**. It never calls Xiaomi. Set `MIJIA_DESKTOP_MODE=live` only when a human is present to scan the QR code. A saved choice in `~/.config/mijia-desktop/mode` is used when that variable is unset. The variable wins over the file.
 
 ## One-command setup and run
 
@@ -14,6 +14,7 @@ Default mode is **mock**. It never calls Xiaomi. Set `MIJIA_DESKTOP_MODE=live` o
 - API: http://127.0.0.1:8787
 - Web: http://127.0.0.1:5173
 - Mock login: open the web UI and press **模拟米家 App 扫码**
+- Bootstrap refuses macOS system Python 3.9. It tries `python3.12`, `python3.11`, `python3.13`, `python3.10`, Homebrew prefixes, then `uv python find`, and only then `python3` if that interpreter is >= 3.10. Override with `MIJIA_PYTHON`.
 
 Tests (no Xiaomi account):
 
@@ -30,11 +31,23 @@ Other entry points: `make bootstrap`, `make dev`, `make test`, `make build-web`,
 | `apps/api/mijia_desktop` | FastAPI process. `mock_backend.py` for demo/CI, `live_backend.py` for mijiaAPI |
 | `apps/api/mijia_desktop/experimental` | Optional camera helper adapter. No micam source |
 | `apps/web` | Vite + React UI |
-| `apps/desktop` | Tauri 2 shell |
+| `apps/desktop` | Tauri 2 shell. Release builds start `binaries/mijia-api` and stop it on quit |
+| `scripts/build-mac.sh` | On Darwin: PyInstaller sidecar + `.app` + `.dmg`. Elsewhere: instructions only |
+| `scripts/build-api-binary.sh` | PyInstaller one-file `mijia-api`. Output is gitignored |
 | `docs/specs` | Product decisions |
 | `IMPLEMENTATION_PLAN.md` | What v0.1 includes and what is later |
 | `.agent/work` | Work units. One branch per unit |
 | `docs/loops/shape-craft-reflect.md` | How to iterate |
+
+## macOS app
+
+`./scripts/build-mac.sh` on Linux prints the Mac steps and exits 0. It does not produce a DMG. GitHub `ubuntu-latest` cannot either. The workflow `.github/workflows/macos-dmg.yml` runs on `macos-latest` via `workflow_dispatch` or when a Release is published, and uploads the DMG. That runner is Apple Silicon. An Intel DMG is a local `./scripts/build-mac.sh` on an Intel Mac, then a Release upload. See `docs/PUBLISH.md`.
+
+Do not commit `packaging/dist/`, `apps/desktop/src-tauri/binaries/`, or the `.dmg`. The app bundle copies `LICENSE`, `NOTICE`, and `THIRD_PARTY.md` into Resources.
+
+Opening the `.app` starts the bundled API on `127.0.0.1:8787` in mock mode unless `MIJIA_DESKTOP_MODE` or `~/.config/mijia-desktop/mode` says `live`. Quit kills that process. If something is already healthy on port 8787, the shell uses it and does not kill it. Logs: `~/Library/Logs/MijiaDesktop/api.log`.
+
+Camera helpers stay environment variables (`MIJIA_DESKTOP_CAMERA_HELPER`, `MIJIA_DESKTOP_MICAM_JAR`). The sidecar is not blocked on micam, and it does not vendor ffmpeg. GUI launches get `/opt/homebrew/bin` and `/usr/local/bin` prepended to `PATH` so a user-installed ffmpeg can be found.
 
 ## Live account
 

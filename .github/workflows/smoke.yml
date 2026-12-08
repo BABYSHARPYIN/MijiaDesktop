@@ -1,3 +1,4 @@
+# Linux checks only. The DMG is built by macos-dmg.yml on a Mac runner.
 name: smoke
 
 on:

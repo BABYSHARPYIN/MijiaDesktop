@@ -4,7 +4,7 @@ MijiaDesktop is an unofficial desktop for a person's own Mi Home account.
 
 - Package name: `mijia-desktop`
 - License: GPL-3.0-or-later, because `mijiaAPI` is GPL-3.0
-- Surfaces: web UI first, macOS shell loads that UI
+- Surfaces: web UI first, macOS shell loads that UI and, in the DMG, starts the API itself
 - Language: Chinese UI, bilingual README
 - Default data: local mock. Live mode is opt-in
 - Auth file: `~/.config/mijia-api/auth.json`

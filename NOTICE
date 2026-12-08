@@ -19,4 +19,7 @@ Mi Home, or 米家. Names of Xiaomi products are used only to identify
 compatibility. Use is at your own risk and subject to Xiaomi's terms.
 
 Third-party notices: see THIRD_PARTY.md.
-Camera relay: apps/api/mijia_desktop/experimental/README.md
+The macOS disk image, when one is published, bundles a PyInstaller build of this
+API plus the Tauri shell. Those notices are in THIRD_PARTY.md and are copied
+into the .app Resources folder. Camera relay:
+apps/api/mijia_desktop/experimental/README.md
