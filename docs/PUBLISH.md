@@ -8,10 +8,10 @@ License in the tree is GPL-3.0-or-later. README and NOTICE are the release text.
 
 ## If GitHub creation is not available from the agent
 
-From a machine logged in as BABYSHARPYIN:
+From a machine logged in as BABYSHARPYIN. Origin is already published (private staging):
 
 ```bash
-git clone <origin-url> MijiaDesktop
+git clone https://origin.cursor.com/git/yinruizuishuai/MijiaDesktop.git MijiaDesktop
 cd MijiaDesktop
 gh repo create BABYSHARPYIN/MijiaDesktop --public --source . --remote github --description "Unofficial web and macOS client for Xiaomi Mi Home" --push
 ```
