@@ -12,12 +12,15 @@ export function Settings({
   theme,
   onTheme,
   onLogout,
+  onMode,
 }: {
   meta: Meta | null;
   theme: ThemeChoice;
   onTheme: (theme: ThemeChoice) => void;
   onLogout: () => void;
+  onMode: (mode: "mock" | "live") => Promise<void>;
 }) {
+  const current = meta?.mode === "live" ? "live" : "mock";
   return (
     <section className="settings">
       <div className="page-head">
@@ -33,6 +36,36 @@ export function Settings({
             <button key={item.id} aria-pressed={theme === item.id} onClick={() => onTheme(item.id)}>{item.label}</button>
           ))}
         </div>
+      </div>
+      <div className="card">
+        <h3 style={{ margin: "0 0 10px" }}>数据来源</h3>
+        <div className="seg choice" role="group" aria-label="数据来源">
+          <button
+            aria-pressed={current === "mock"}
+            onClick={() => {
+              if (current === "mock") return;
+              if (!window.confirm("切换到演示数据会退出当前登录。米家登录文件会保留在本机。")) return;
+              onMode("mock").catch((err: unknown) => window.alert(err instanceof Error ? err.message : "无法切换模式"));
+            }}
+          >
+            演示数据
+          </button>
+          <button
+            aria-pressed={current === "live"}
+            onClick={() => {
+              if (current === "live") return;
+              if (!window.confirm("切换到真实账号会退出演示登录。用米家 App 扫码后才会连接小米。")) return;
+              onMode("live").catch((err: unknown) => window.alert(err instanceof Error ? err.message : "无法切换模式"));
+            }}
+          >
+            真实账号
+          </button>
+        </div>
+        <p className="meta">
+          {current === "live"
+            ? "第一次打开默认是演示数据。真实账号可以离线改回来，选择会记在本机，下次双击仍生效。环境变量 MIJIA_DESKTOP_MODE 优先于这个选择。"
+            : "演示数据在本机生成，不需要网络，也不会改动 ~/.config/mijia-api/auth.json。"}
+        </p>
       </div>
       <div className="card">
         <h3 style={{ marginTop: 0 }}>账号</h3>

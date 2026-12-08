@@ -31,6 +31,7 @@ No Xiaomi, Mi Home, MijiaDeck, or MiHome-Windows images, icons, or binaries are 
 ## macOS shell
 
 - Tauri 2 (Apache-2.0 / MIT)
+- PyInstaller (GPL-2.0-or-later, with the upstream exception that lets the bootloader ship inside an executable under the application's license). The DMG is still GPL-3.0-or-later because of mijiaAPI and this project's own code. The one-file `mijia-api` binary is built by `scripts/build-api-binary.sh` and is not stored in git. Release artifacts only.
 
 ## Camera transport
 

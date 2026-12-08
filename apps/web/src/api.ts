@@ -40,6 +40,7 @@ export const api = {
   pollQr: () => request<QrState>("/api/auth/qr"),
   confirmQr: () => request<QrState>("/api/auth/qr/confirm", { method: "POST" }),
   logout: () => request<{ ok: boolean; removedAuthFile: boolean; mode: string }>("/api/auth/logout", { method: "POST" }),
+  setMode: (mode: "mock" | "live") => request<Meta>("/api/mode", { method: "POST", body: JSON.stringify({ mode }) }),
   devices: () => request<Grouped>("/api/devices"),
   device: (did: string) => request<Detail>(`/api/devices/${enc(did)}`),
   setProp: (did: string, name: string, value: unknown) =>

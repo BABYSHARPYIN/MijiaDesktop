@@ -2,13 +2,25 @@ import { useEffect, useState } from "react";
 import { ApiError, api } from "../api";
 import type { Meta } from "../types";
 
-export function Login({ meta, onDone }: { meta: Meta | null; onDone: () => void }) {
+export function Login({
+  meta,
+  onDone,
+  onSwitchMode,
+}: {
+  meta: Meta | null;
+  onDone: () => void;
+  onSwitchMode: (mode: "mock" | "live") => Promise<void>;
+}) {
   const [qr, setQr] = useState<string | null>(null);
   const [message, setMessage] = useState("正在准备二维码…");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let stop = false;
+    setQr(null);
+    setMessage(meta?.mode === "live" ? "正在获取米家二维码…" : "正在准备二维码…");
+    setError("");
     api.startQr()
       .then((state) => {
         if (stop) return;
@@ -30,7 +42,15 @@ export function Login({ meta, onDone }: { meta: Meta | null; onDone: () => void 
       stop = true;
       window.clearInterval(timer);
     };
-  }, [onDone]);
+  }, [onDone, meta?.mode]);
+
+  function switchTo(mode: "mock" | "live") {
+    setBusy(true);
+    setError("");
+    onSwitchMode(mode)
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : "无法切换模式"))
+      .finally(() => setBusy(false));
+  }
 
   return (
     <main className="login-wrap">
@@ -50,6 +70,17 @@ export function Login({ meta, onDone }: { meta: Meta | null; onDone: () => void 
             </button>
           </p>
         )}
+        <p>
+          {meta?.mode === "live" ? (
+            <button className="ghost" disabled={busy} onClick={() => switchTo("mock")}>
+              改用演示数据（不连接小米）
+            </button>
+          ) : (
+            <button className="ghost" disabled={busy} onClick={() => switchTo("live")}>
+              使用真实米家账号扫码
+            </button>
+          )}
+        </p>
         <p className="fine">{meta?.disclaimer}</p>
       </section>
     </main>

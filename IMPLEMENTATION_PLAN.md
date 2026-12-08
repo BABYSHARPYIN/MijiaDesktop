@@ -10,9 +10,17 @@
 - [x] Optional experimental relay, no micam source
 - [x] Web UI, Chinese, light/dark/system, logout
 - [x] Tauri 2 shell and `build-mac` script
-- [x] `./scripts/agent-bootstrap.sh` and `./scripts/agent-dev.sh`
+- [x] macOS `.app` / `.dmg` starts a PyInstaller API sidecar on `127.0.0.1:8787` and stops it on quit
+- [x] Default mock, with live QR available in the packaged app (saved mode file; env still wins)
+- [x] `./scripts/agent-bootstrap.sh` picks Python >= 3.10 (`python3.12` / Homebrew / `uv` before bare `python3`)
+- [x] `./scripts/agent-dev.sh`
 - [x] Specs, this plan, work-unit template, shape → craft → reflect
 - [x] Docker Compose for web + API (mock)
+
+## Distribution
+
+- DMG binaries stay out of git. `macos-dmg.yml` builds an Apple Silicon DMG on `macos-latest` and can attach it to a GitHub Release. Intel DMGs are built on an Intel Mac and uploaded the same way. Linux smoke does not produce a DMG.
+- The bundle is GPL-3.0-or-later. `LICENSE`, `NOTICE`, and `THIRD_PARTY.md` (including PyInstaller, Tauri, and mijiaAPI) are copied into the app Resources.
 
 ## Later
 
