@@ -11,11 +11,11 @@
 - [x] Web UI, Chinese, light/dark/system, logout
 - [x] Tauri 2 shell and `build-mac` script
 - [x] macOS `.app` / `.dmg` starts a PyInstaller API sidecar on `127.0.0.1:8787` and stops it on quit
-- [x] Default mock, with live QR available in the packaged app (saved mode file; env still wins)
+- [x] Real Mi Home account only. No demo mode in the UI or the packaged app. CI keeps an in-process test double
 - [x] `./scripts/agent-bootstrap.sh` picks Python >= 3.10 (`python3.12` / Homebrew / `uv` before bare `python3`)
 - [x] `./scripts/agent-dev.sh`
 - [x] Specs, this plan, work-unit template, shape → craft → reflect
-- [x] Docker Compose for web + API (mock)
+- [x] Docker Compose for web + API (real account)
 
 ## Distribution
 

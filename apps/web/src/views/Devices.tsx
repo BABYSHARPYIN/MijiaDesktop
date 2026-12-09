@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ApiError, api } from "../api";
+import { ApiError, api, isUnauthenticated } from "../api";
 import type { Device, Grouped } from "../types";
 
 function onlineLabel(device: Device) {
@@ -8,14 +8,30 @@ function onlineLabel(device: Device) {
   return { text: "状态未知", className: "status off" };
 }
 
-export function Devices({ onOpen, onPreview }: { onOpen: (device: Device) => void; onPreview: (device: Device) => void }) {
+export function Devices({
+  onOpen,
+  onPreview,
+  onAuthLost,
+}: {
+  onOpen: (device: Device) => void;
+  onPreview: (device: Device) => void;
+  onAuthLost: () => void;
+}) {
   const [data, setData] = useState<Grouped | null>(null);
   const [homeId, setHomeId] = useState("all");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
 
+  function fail(err: unknown, fallback: string) {
+    if (isUnauthenticated(err)) {
+      onAuthLost();
+      return;
+    }
+    setError(err instanceof ApiError ? err.message : fallback);
+  }
+
   function load() {
-    return api.devices().then(setData).catch((err: unknown) => setError(err instanceof ApiError ? err.message : "设备列表失败"));
+    return api.devices().then(setData).catch((err: unknown) => fail(err, "设备列表失败"));
   }
 
   useEffect(() => {
@@ -29,7 +45,7 @@ export function Devices({ onOpen, onPreview }: { onOpen: (device: Device) => voi
       await api.setProp(device.did, device.power.name, !device.power.value);
       await load();
     } catch (err: unknown) {
-      setError(err instanceof ApiError ? err.message : "开关失败");
+      fail(err, "开关失败");
     } finally {
       setBusy("");
     }

@@ -36,7 +36,6 @@ export MIJIA_DESKTOP_CAMERA_HELPER="/absolute/path/to/helper"
 ```bash
 export MIJIA_DESKTOP_MICAM_JAR="$HOME/src/micam/target/micam.jar"
 export MIJIA_DESKTOP_MICAM_REGION=cn
-export MIJIA_DESKTOP_MODE=live
 ```
 
 启动参数只用公开 CLI：`--did`、`--port`、`--quality`（流畅=1，高清=2）、`--region`。本程序不写入 `~/.micam/credentials.json`，也不从 `auth.json` 复制 passToken。micam 需要你按它自己的文档完成本机登录。超时内没有 `Streaming at:` 行会失败并关掉进程。

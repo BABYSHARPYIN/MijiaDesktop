@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { applyTheme, readTheme, watchSystemTheme } from "./theme";
-import type { Device, Meta, ThemeChoice } from "./types";
+import type { Device, Meta, Session, ThemeChoice } from "./types";
 import { CameraStage } from "./views/CameraStage";
 import { DeviceDetail } from "./views/DeviceDetail";
 import { Devices } from "./views/Devices";
@@ -26,18 +26,22 @@ export function App() {
   const [page, setPage] = useState<Page>("devices");
   const [detail, setDetail] = useState<Device | null>(null);
   const [camera, setCamera] = useState<Device | null>(null);
+  const [account, setAccount] = useState<string | null>(null);
   const [theme, setTheme] = useState<ThemeChoice>(readTheme());
   const [connectError, setConnectError] = useState("");
-  const finishLogin = useCallback(() => setAuthed(true), []);
-  const switchMode = useCallback(async (mode: "mock" | "live") => {
-    const next = await api.setMode(mode);
-    setMeta(next);
-    try {
-      const session = await api.session();
-      setAuthed(session.authenticated);
-    } catch {
+  const applySession = useCallback((session: Session) => {
+    setAuthed(session.authenticated);
+    setAccount(session.account);
+  }, []);
+  const finishLogin = useCallback(() => {
+    api.session().then(applySession).catch(() => {
       setAuthed(false);
-    }
+      setAccount(null);
+    });
+  }, [applySession]);
+  const leaveAccount = useCallback(() => {
+    setAuthed(false);
+    setAccount(null);
     setDetail(null);
     setCamera(null);
   }, []);
@@ -52,7 +56,7 @@ export function App() {
           const [nextMeta, session] = await Promise.all([api.meta(), api.session()]);
           if (stop) return;
           setMeta(nextMeta);
-          setAuthed(session.authenticated);
+          applySession(session);
           setConnectError("");
           setReady(true);
           return;
@@ -69,7 +73,7 @@ export function App() {
     return () => {
       stop = true;
     };
-  }, []);
+  }, [applySession]);
 
   function chooseTheme(next: ThemeChoice) {
     setTheme(next);
@@ -93,7 +97,7 @@ export function App() {
     );
   }
   if (!authed) {
-    return <Login meta={meta} onDone={finishLogin} onSwitchMode={switchMode} />;
+    return <Login meta={meta} onDone={finishLogin} />;
   }
 
   return (
@@ -111,24 +115,14 @@ export function App() {
           ))}
         </nav>
         <div className="spacer" />
-        <p className="mode-pill">{meta?.mode === "live" ? "已连接米家账号" : "演示模式 · 不会连接小米"}</p>
+        <p className="mode-pill">{account ? `已登录 ${account}` : "已登录米家账号"}</p>
       </aside>
       <main className="main">
-        {page === "devices" && <Devices onOpen={setDetail} onPreview={setCamera} />}
-        {page === "scenes" && <Scenes />}
-        {page === "xiaoai" && <Xiaoai />}
+        {page === "devices" && <Devices onOpen={setDetail} onPreview={setCamera} onAuthLost={leaveAccount} />}
+        {page === "scenes" && <Scenes onAuthLost={leaveAccount} />}
+        {page === "xiaoai" && <Xiaoai onAuthLost={leaveAccount} />}
         {page === "settings" && (
-          <Settings
-            meta={meta}
-            theme={theme}
-            onTheme={chooseTheme}
-            onMode={switchMode}
-            onLogout={() => {
-              setAuthed(false);
-              setDetail(null);
-              setCamera(null);
-            }}
-          />
+          <Settings meta={meta} theme={theme} onTheme={chooseTheme} onLogout={leaveAccount} />
         )}
       </main>
       {detail && <DeviceDetail device={detail} onClose={() => setDetail(null)} />}

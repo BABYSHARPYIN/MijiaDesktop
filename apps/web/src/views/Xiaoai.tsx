@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { ApiError, api } from "../api";
+import { ApiError, api, isUnauthenticated } from "../api";
 import type { Speaker } from "../types";
 
-export function Xiaoai() {
+export function Xiaoai({ onAuthLost }: { onAuthLost: () => void }) {
   const [speakers, setSpeakers] = useState<Speaker[]>([]);
   const [did, setDid] = useState("");
   const [text, setText] = useState("");
@@ -16,7 +16,13 @@ export function Xiaoai() {
         setSpeakers(payload.speakers);
         setDid(payload.speakers[0]?.did || "");
       })
-      .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "音箱列表失败"));
+      .catch((err: unknown) => {
+        if (isUnauthenticated(err)) {
+          onAuthLost();
+          return;
+        }
+        setError(err instanceof ApiError ? err.message : "音箱列表失败");
+      });
   }, []);
 
   return (

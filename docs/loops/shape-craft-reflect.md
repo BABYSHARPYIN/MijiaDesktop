@@ -18,7 +18,7 @@ If the change needs a new Xiaomi endpoint that `mijiaAPI` does not expose, stop.
 
 - Branch from `main`.
 - Change the smallest set of files.
-- Keep mock and live behind the same HTTP API.
+- Keep the in-process test double and the live backend behind the same HTTP API. Do not add a user-facing demo mode.
 - Run `./scripts/smoke.sh`. If the web UI changed, also run `npm run build --prefix apps/web`.
 - Commit on that branch. Message: `feat:`, `fix:`, `test:`, or `docs:` plus the unit id.
 

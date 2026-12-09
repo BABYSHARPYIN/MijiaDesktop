@@ -116,44 +116,33 @@ def test_build_mac_does_not_emit_a_dmg_off_darwin():
     assert "docs/PUBLISH.md" in result.stdout
 
 
-def test_saved_mode_file_and_env_override(tmp_path: Path, monkeypatch):
+def test_product_ignores_mock_mode_file_and_env(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("MIJIA_DESKTOP_CONFIG", str(tmp_path))
-    monkeypatch.delenv("MIJIA_DESKTOP_MODE", raising=False)
-    assert settings.resolve_mode() == "mock"
-    settings.write_mode("live")
-    assert (tmp_path / "mode").read_text(encoding="utf-8").strip() == "live"
-    assert settings.resolve_mode() == "live"
     monkeypatch.setenv("MIJIA_DESKTOP_MODE", "mock")
-    assert settings.resolve_mode() == "mock"
-    assert settings.resolve_mode("live") == "live"
-
-
-def test_mode_switch_stays_on_the_mock_side_until_asked(tmp_path: Path, monkeypatch):
-    monkeypatch.setenv("MIJIA_DESKTOP_CONFIG", str(tmp_path))
-    monkeypatch.delenv("MIJIA_DESKTOP_MODE", raising=False)
+    (tmp_path / "mode").write_text("mock\n", encoding="utf-8")
     monkeypatch.setattr(settings, "AUTH_PATH", tmp_path / "auth.json")
-    (tmp_path / "mode").write_text("live\n", encoding="utf-8")
-    with TestClient(create_app(mode="mock")) as client:
-        assert client.get("/api/meta").json()["mode"] == "mock"
-        rejected = client.post("/api/mode", json={"mode": "nope"})
-        assert rejected.status_code == 400
-        assert rejected.json()["code"] == "bad_mode"
-        assert client.get("/api/meta").json()["mode"] == "mock"
-
-        started = client.post("/api/auth/qr")
-        assert started.json()["status"] == "pending"
-        assert client.post("/api/auth/qr/confirm").json()["status"] == "authenticated"
-
-        switched = client.post("/api/mode", json={"mode": "live"})
-        assert switched.status_code == 200, switched.text
-        body = switched.json()
+    with TestClient(create_app()) as client:
+        body = client.get("/api/meta").json()
         assert body["mode"] == "live"
         assert "serviceToken" not in body
-        assert client.get("/api/session").json()["authenticated"] is False
+        rejected = client.post("/api/mode", json={"mode": "mock"})
+        # 404 with no web build. 405 when the packaged UI is mounted at / and
+        # StaticFiles refuses the POST. Either way the mode does not change.
+        assert rejected.status_code in (404, 405)
+        assert client.get("/api/meta").json()["mode"] == "live"
+        session = client.get("/api/session").json()
+        assert session["authenticated"] is False
+        assert session["mode"] == "live"
         assert client.get("/api/devices").status_code == 401
         assert client.post("/api/auth/qr/confirm").status_code == 405
+    assert not (tmp_path / "auth.json").exists()
 
-        back = client.post("/api/mode", json={"mode": "mock"})
-        assert back.json()["mode"] == "mock"
-        assert client.get("/api/devices").status_code == 401
-    assert (tmp_path / "mode").read_text(encoding="utf-8").strip() == "mock"
+
+def test_ui_has_no_demo_mode_choice():
+    text = "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in (ROOT / "apps" / "web" / "src").rglob("*")
+        if path.suffix in {".ts", ".tsx"}
+    )
+    for banned in ("演示数据", "演示模式", "模拟米家", "模拟扫码", "setMode", "onSwitchMode", "onMode"):
+        assert banned not in text, banned

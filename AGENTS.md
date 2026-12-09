@@ -2,7 +2,7 @@
 
 Unofficial Mi Home desktop: a Python API around `mijiaAPI`, a Chinese web UI, and a Tauri 2 macOS shell that loads that UI. License: GPL-3.0-or-later.
 
-Default mode is **mock**. It never calls Xiaomi. Set `MIJIA_DESKTOP_MODE=live` only when a human is present to scan the QR code. A saved choice in `~/.config/mijia-desktop/mode` is used when that variable is unset. The variable wins over the file.
+The app always uses a **real Mi Home account**. It does not offer a demo mode. `MIJIA_DESKTOP_MODE` and `~/.config/mijia-desktop/mode` are ignored. CI uses an in-process test double and does not call Xiaomi. Do not start a live QR login unless a human is present to scan it.
 
 ## One-command setup and run
 
@@ -13,7 +13,7 @@ Default mode is **mock**. It never calls Xiaomi. Set `MIJIA_DESKTOP_MODE=live` o
 
 - API: http://127.0.0.1:8787
 - Web: http://127.0.0.1:5173
-- Mock login: open the web UI and press **模拟米家 App 扫码**
+- Login: open the web UI and scan the QR with the Mi Home app. Do this only when a human is present.
 - Bootstrap refuses macOS system Python 3.9. It tries `python3.12`, `python3.11`, `python3.13`, `python3.10`, Homebrew prefixes, then `uv python find`, and only then `python3` if that interpreter is >= 3.10. Override with `MIJIA_PYTHON`.
 
 Tests (no Xiaomi account):
@@ -28,7 +28,7 @@ Other entry points: `make bootstrap`, `make dev`, `make test`, `make build-web`,
 
 | Path | What |
 | --- | --- |
-| `apps/api/mijia_desktop` | FastAPI process. `mock_backend.py` for demo/CI, `live_backend.py` for mijiaAPI |
+| `apps/api/mijia_desktop` | FastAPI process. `live_backend.py` for mijiaAPI. `mock_backend.py` is an in-process test double, not a user-facing mode |
 | `apps/api/mijia_desktop/experimental` | Optional camera helper adapter. No micam source |
 | `apps/web` | Vite + React UI |
 | `apps/desktop` | Tauri 2 shell. Release builds start `binaries/mijia-api` and stop it on quit |
@@ -45,14 +45,14 @@ Other entry points: `make bootstrap`, `make dev`, `make test`, `make build-web`,
 
 Do not commit `packaging/dist/`, `apps/desktop/src-tauri/binaries/`, or the `.dmg`. The app bundle copies `LICENSE`, `NOTICE`, and `THIRD_PARTY.md` into Resources.
 
-Opening the `.app` starts the bundled API on `127.0.0.1:8787` in mock mode unless `MIJIA_DESKTOP_MODE` or `~/.config/mijia-desktop/mode` says `live`. Quit kills that process. If something is already healthy on port 8787, the shell uses it and does not kill it. Logs: `~/Library/Logs/MijiaDesktop/api.log`.
+Opening the `.app` starts the bundled API on `127.0.0.1:8787` against the real Mi Home account. Quit kills that process. If something is already healthy on port 8787, the shell uses it and does not kill it. Logs: `~/Library/Logs/MijiaDesktop/api.log`.
 
 Camera helpers stay environment variables (`MIJIA_DESKTOP_CAMERA_HELPER`, `MIJIA_DESKTOP_MICAM_JAR`). The sidecar is not blocked on micam, and it does not vendor ffmpeg. GUI launches get `/opt/homebrew/bin` and `/usr/local/bin` prepended to `PATH` so a user-installed ffmpeg can be found.
 
 ## Live account
 
 ```bash
-MIJIA_DESKTOP_MODE=live ./scripts/agent-dev.sh
+./scripts/agent-dev.sh
 ```
 
 QR login writes `~/.config/mijia-api/auth.json` (override with `MIJIA_AUTH_PATH`). The same file works with the `mijiaAPI` CLI. Logout deletes that file.
@@ -84,4 +84,4 @@ Read `docs/loops/shape-craft-reflect.md`. For each change:
 
 ## Docker
 
-`docker compose up --build` serves the mock UI on port 8080 and the API on 8787. Docker is optional; this environment may not have the daemon.
+`docker compose up --build` serves the UI on port 8080 and the API on 8787. Both use the real account. Docker is optional; this environment may not have the daemon.

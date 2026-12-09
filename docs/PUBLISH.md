@@ -54,7 +54,7 @@ xcode-select --install
 The script prints the `.app` and `.dmg` paths under `apps/desktop/src-tauri/target/release/bundle/`. Then, with `gh` logged in as someone who can publish the repo:
 
 ```bash
-gh release create v0.1.0 --title "v0.1.0" --notes "See NOTICE and THIRD_PARTY.md. Unsigned macOS DMG. First launch is mock mode."
+gh release create v0.1.0 --title "v0.1.0" --notes "See NOTICE and THIRD_PARTY.md. Unsigned macOS DMG. Scan the Mi Home QR to sign in."
 gh release upload v0.1.0 apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
 ```
 

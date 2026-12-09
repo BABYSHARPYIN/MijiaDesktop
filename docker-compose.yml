@@ -1,12 +1,10 @@
-# Optional. Agents without macOS can run the mock web UI and API.
-# Live mode: set MIJIA_DESKTOP_MODE=live and mount the mijiaAPI auth file.
+# Optional. The API uses a real Mi Home account. Mount or scan into the auth volume.
 services:
   api:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
     environment:
-      MIJIA_DESKTOP_MODE: ${MIJIA_DESKTOP_MODE:-mock}
       MIJIA_DESKTOP_HOST: 0.0.0.0
     ports:
       - "8787:8787"

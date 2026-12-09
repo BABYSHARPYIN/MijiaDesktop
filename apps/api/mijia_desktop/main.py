@@ -14,42 +14,27 @@ from . import settings
 from .__init__ import __version__
 from .errors import DeskError
 from .live_backend import LiveBackend
-from .mock_backend import MockBackend
 
 
 class Runtime:
-    """Mutable backend so a packaged app can switch mock and live without a restart."""
+    """The process backend. The shipped app always uses a real Mi Home account.
 
-    def __init__(self, backend, mode: str):
+    Tests pass an in-process double as ``backend``. That double is not a mode
+    the UI can select.
+    """
+
+    def __init__(self, backend):
         self.backend = backend
-        self.mode = mode
 
-    def replace(self, mode: str) -> None:
-        if mode == self.mode:
-            return
-        nxt = make_backend(mode)
-        previous = self.backend
-        self.backend = nxt
-        self.mode = mode
-        previous.shutdown()
+    @property
+    def mode(self) -> str:
+        return getattr(self.backend, "mode", "live")
 
 
-def make_backend(mode: str):
-    if mode == "live":
-        return LiveBackend(settings.AUTH_PATH, helper_timeout=settings.CAMERA_TIMEOUT)
-    return MockBackend()
-
-
-def create_app(mode: str | None = None, backend=None) -> FastAPI:
+def create_app(backend=None) -> FastAPI:
     if backend is None:
-        selected = settings.resolve_mode(mode)
-        backend = make_backend(selected)
-    else:
-        selected = getattr(backend, "mode", mode or "mock")
-        if selected != "live":
-            selected = "mock"
-
-    runtime = Runtime(backend, selected)
+        backend = LiveBackend(settings.AUTH_PATH, helper_timeout=settings.CAMERA_TIMEOUT)
+    runtime = Runtime(backend)
     app = FastAPI(title="MijiaDesktop", version=__version__)
     app.state.backend = runtime.backend
     app.state.mode = runtime.mode
@@ -59,10 +44,6 @@ def create_app(mode: str | None = None, backend=None) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-
-    def publish() -> None:
-        app.state.backend = runtime.backend
-        app.state.mode = runtime.mode
 
     @app.exception_handler(DeskError)
     def handle_desk_error(_request: Request, exc: DeskError):
@@ -87,16 +68,6 @@ def create_app(mode: str | None = None, backend=None) -> FastAPI:
     @app.get("/api/meta")
     def meta():
         return meta_body()
-
-    @app.post("/api/mode")
-    def set_mode(body: dict = Body(...)):
-        requested = str(body.get("mode") or "").strip().lower()
-        if requested not in ("mock", "live"):
-            raise DeskError(400, "bad_mode", "模式只能是 mock 或 live")
-        runtime.replace(requested)
-        settings.write_mode(requested)
-        publish()
-        return {"ok": True, **meta_body()}
 
     @app.get("/api/session")
     def session():

@@ -1,4 +1,4 @@
-"""Demo home used when MIJIA_DESKTOP_MODE=mock. Nothing here talks to Xiaomi."""
+"""Homes for the in-process test double. Nothing here talks to Xiaomi."""
 
 from __future__ import annotations
 

@@ -87,4 +87,4 @@ fi
 echo "App: ${apps[0]}"
 echo "DMG: ${dmgs[0]}"
 echo "The bundled API listens on 127.0.0.1:8787, starts with the app, and stops on quit."
-echo "First launch is mock mode and works offline. Live QR login is on the login screen."
+echo "The app uses a real Mi Home account. Scan the QR on the login screen with the Mi Home app."

@@ -19,6 +19,9 @@ from urllib.parse import urlparse
 from ..errors import DeskError
 
 _LOOPBACK = {"127.0.0.1", "localhost", "::1"}
+# AUDIO is optional and often printed on the line after STREAM. Returning on
+# the first stream line drops that audio URL when the two writes are split.
+_AUDIO_GRACE = 0.5
 _URL_RE = re.compile(r"https?://(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?\S*")
 _SECRET_MARKERS = ("token", "ssecurity", "password", "passtoken", "serviceToken")
 
@@ -120,14 +123,23 @@ def _read_announcements(proc: subprocess.Popen, timeout: float) -> tuple[str, st
     pending = ""
     stream_url = None
     audio_url = None
+    stream_seen: float | None = None
     tail: list[str] = []
     try:
         while time.monotonic() < deadline:
-            if stream_url:
+            if stream_url and audio_url:
+                return stream_url, audio_url
+            if stream_url and stream_seen is None:
+                stream_seen = time.monotonic()
+            if stream_seen is not None and time.monotonic() - stream_seen >= _AUDIO_GRACE:
                 return stream_url, audio_url
             if proc.poll() is not None and not selector.get_map():
                 break
-            events = selector.select(timeout=0.2)
+            wait = 0.2
+            if stream_seen is not None:
+                remaining = _AUDIO_GRACE - (time.monotonic() - stream_seen)
+                wait = max(0.02, min(0.2, remaining))
+            events = selector.select(timeout=wait)
             if not events and proc.poll() is not None:
                 break
             for key, _ in events:
