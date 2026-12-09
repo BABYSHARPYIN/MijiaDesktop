@@ -1,4 +1,4 @@
-"""In-memory Mi Home stand-in for demo and CI."""
+"""In-process Mi Home stand-in for tests. Not a mode the app offers."""
 
 from __future__ import annotations
 
@@ -82,7 +82,7 @@ class MockBackend:
             return {
                 "status": "pending",
                 "qrUrl": self._qr_url,
-                "message": "演示模式不会连接小米。请点「模拟米家 App 扫码」，或用测试确认接口。",
+                "message": "测试替身正在等待确认，不会连接小米。",
             }
 
     def poll_qr(self) -> dict:

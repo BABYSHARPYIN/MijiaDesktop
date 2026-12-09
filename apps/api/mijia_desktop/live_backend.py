@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import socket
 import threading
 import time
@@ -38,6 +39,16 @@ def default_spec_loader(spec_type: str, cache_path):
     from mijiaAPI import get_device_info
 
     return get_device_info(spec_type, cache_path=cache_path)
+
+
+# mijiaAPI.available is false without these, and also when check_new_msg throws.
+_CREDENTIAL_KEYS = ("ua", "ssecurity", "userId", "cUserId", "serviceToken")
+
+
+def _credentials_present(data) -> bool:
+    if not isinstance(data, dict):
+        return False
+    return all(data.get(key) for key in _CREDENTIAL_KEYS)
 
 
 def _mask(user_id: str | None) -> str | None:
@@ -108,23 +119,87 @@ class LiveBackend:
         self.helper_builder = helper_builder or command_from_env
         self.helper_timeout = helper_timeout
         self._api_obj = None
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._sessions: dict[str, LiveSession] = {}
         self._login = {"status": "idle", "qrUrl": None, "message": None}
         self._login_thread: threading.Thread | None = None
+        # mtime of auth.json after a failed available probe already rebuilt the client.
+        self._probe_reload_mtime: int | None = None
 
     @property
     def api(self):
-        if self._api_obj is None:
-            self._api_obj = self.api_factory(str(self.auth_path))
-        return self._api_obj
+        with self._lock:
+            if self._api_obj is None:
+                self._api_obj = self.api_factory(str(self.auth_path))
+            return self._api_obj
+
+    def _read_auth_file(self) -> dict:
+        try:
+            raw = self.auth_path.read_text(encoding="utf-8")
+        except OSError:
+            return {}
+        try:
+            loaded = json.loads(raw)
+        except json.JSONDecodeError:
+            return {}
+        return loaded if isinstance(loaded, dict) else {}
+
+    def _drop_api(self, expected, *, probe_mtime: int | None = None) -> None:
+        with self._lock:
+            if self._api_obj is expected:
+                self._api_obj = None
+                if probe_mtime is not None:
+                    self._probe_reload_mtime = probe_mtime
+
+    def _adopt_saved_auth(self) -> None:
+        """Use a mijiaAPI instance that has loaded the saved auth file.
+
+        The library reads auth.json only in its constructor. QR login saves
+        the file from whichever instance started the QR thread. An instance
+        built before that file existed keeps empty auth_data, so available
+        stays false while a new process against the same file works. available
+        is also false when check_new_msg throws, even if the credential keys
+        are present. Rebuild once from the file in those cases.
+        """
+        if not _credentials_present(self._read_auth_file()):
+            return
+        with self._lock:
+            current = self._api_obj
+        if current is None:
+            return
+        if not _credentials_present(getattr(current, "auth_data", None)):
+            self._drop_api(current)
+            return
+        try:
+            usable = bool(current.available)
+        except Exception:
+            usable = False
+        if usable:
+            return
+        try:
+            mtime = self.auth_path.stat().st_mtime_ns
+        except OSError:
+            return
+        if self._probe_reload_mtime == mtime:
+            return
+        self._drop_api(current, probe_mtime=mtime)
 
     @property
     def authenticated(self) -> bool:
+        self._adopt_saved_auth()
         try:
-            return bool(self.api.available)
+            api = self.api
         except Exception:
             return False
+        try:
+            if bool(api.available):
+                return True
+        except Exception:
+            pass
+        # A failed available probe is not "logged out" when the saved keys are
+        # the ones a fresh mijiaAPI would accept. Device calls still go through
+        # that client; they are not rejected here as unauthenticated.
+        return _credentials_present(getattr(api, "auth_data", None))
 
     def meta(self) -> dict:
         helper = False
@@ -170,8 +245,11 @@ class LiveBackend:
             except Exception as exc:
                 raise DeskError(502, "qr_failed", scrub(str(exc)) or "获取二维码失败") from exc
             if login_data.get("refreshed"):
-                self._login = {"status": "authenticated", "qrUrl": None, "message": "登录状态已刷新"}
-                return {"status": "authenticated", "qrUrl": None, "message": "登录状态已刷新"}
+                if self.authenticated:
+                    self._login = {"status": "authenticated", "qrUrl": None, "message": "登录状态已刷新"}
+                    return {"status": "authenticated", "qrUrl": None, "message": "登录状态已刷新"}
+                self._login = {"status": "error", "qrUrl": None, "message": "登录状态未能刷新，请重新扫码"}
+                return {"status": "error", "qrUrl": None, "message": "登录状态未能刷新，请重新扫码"}
             qr_url = login_data.get("qr")
             self._login = {
                 "status": "pending",
@@ -182,8 +260,6 @@ class LiveBackend:
             def _finish():
                 try:
                     api._complete_qr_login(login_data)
-                    with self._lock:
-                        self._login = {"status": "authenticated", "qrUrl": qr_url, "message": None}
                 except Exception as exc:
                     with self._lock:
                         self._login = {
@@ -191,6 +267,20 @@ class LiveBackend:
                             "qrUrl": qr_url,
                             "message": scrub(str(exc)) or "扫码登录失败",
                         }
+                    return
+                # _complete_qr_login logs 登录成功 before the serving client
+                # necessarily has a usable session. Adopt the saved file first,
+                # and only then tell the UI it can leave the QR screen.
+                if self.authenticated:
+                    with self._lock:
+                        self._login = {"status": "authenticated", "qrUrl": qr_url, "message": None}
+                    return
+                with self._lock:
+                    self._login = {
+                        "status": "error",
+                        "qrUrl": qr_url,
+                        "message": "登录文件已保存，但会话没有建立，请重新扫码",
+                    }
 
             self._login_thread = threading.Thread(target=_finish, name="mijia-qr", daemon=True)
             self._login_thread.start()
@@ -200,10 +290,17 @@ class LiveBackend:
         if self.authenticated:
             return {"status": "authenticated", "message": None}
         with self._lock:
-            return {"status": self._login.get("status") or "idle", "message": self._login.get("message")}
+            status = self._login.get("status") or "idle"
+            message = self._login.get("message")
+        # The QR thread used to flip this flag as soon as mijiaAPI logged
+        # 登录成功, even when available was still false. Device routes would
+        # then 401. Don't send the UI into the shell on that flag alone.
+        if status == "authenticated":
+            return {"status": "error", "message": message or "登录文件还不能用，请重新扫码"}
+        return {"status": status, "message": message}
 
     def confirm_qr(self) -> dict:
-        raise DeskError(405, "mock_only", "真实登录请用米家 App 扫码。模拟确认只在演示模式可用。")
+        raise DeskError(405, "mock_only", "请用米家 App 扫码。")
 
     def logout(self) -> dict:
         removed = False
@@ -212,6 +309,7 @@ class LiveBackend:
             self.auth_path.unlink()
             removed = True
         self._api_obj = None
+        self._probe_reload_mtime = None
         with self._lock:
             self._login = {"status": "idle", "qrUrl": None, "message": None}
         return {"ok": True, "removedAuthFile": removed, "mode": self.mode}

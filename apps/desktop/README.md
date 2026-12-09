@@ -10,6 +10,6 @@
 2. 用 PyInstaller 打出 `mijia-api`（不提交到 git）
 3. 让 Tauri 把它放进 `.app` 的 `Contents/MacOS/`，并打出 `.dmg`
 
-双击 App 会启动这个接口，退出时结束它。默认是演示模式，可以离线使用。登录页和设置里可以换成真实米家扫码。Linux 上 `./scripts/build-mac.sh` 只说明步骤，不产出 DMG。发布上传见 `docs/PUBLISH.md`。
+双击 App 会启动这个接口，退出时结束它。登录页是米家二维码。Linux 上 `./scripts/build-mac.sh` 只说明步骤，不产出 DMG。发布上传见 `docs/PUBLISH.md`。
 
 选择 Tauri 而不是 Electron：壳只负责窗口和拉起本机接口。若某台 Mac 上 Tauri 的系统库过不去，仍可直接用浏览器打开 Web UI，功能相同，但浏览器不会替你启动 API。

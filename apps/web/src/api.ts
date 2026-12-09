@@ -10,6 +10,10 @@ export class ApiError extends Error {
   }
 }
 
+export function isUnauthenticated(err: unknown): boolean {
+  return err instanceof ApiError && err.code === "unauthenticated";
+}
+
 export function absUrl(path: string): string {
   if (path.startsWith("http://") || path.startsWith("https://") || path.startsWith("data:")) return path;
   return `${base}${path}`;
@@ -38,9 +42,7 @@ export const api = {
   session: () => request<Session>("/api/session"),
   startQr: () => request<QrState>("/api/auth/qr", { method: "POST" }),
   pollQr: () => request<QrState>("/api/auth/qr"),
-  confirmQr: () => request<QrState>("/api/auth/qr/confirm", { method: "POST" }),
   logout: () => request<{ ok: boolean; removedAuthFile: boolean; mode: string }>("/api/auth/logout", { method: "POST" }),
-  setMode: (mode: "mock" | "live") => request<Meta>("/api/mode", { method: "POST", body: JSON.stringify({ mode }) }),
   devices: () => request<Grouped>("/api/devices"),
   device: (did: string) => request<Detail>(`/api/devices/${enc(did)}`),
   setProp: (did: string, name: string, value: unknown) =>

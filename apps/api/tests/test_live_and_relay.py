@@ -1,3 +1,4 @@
+import json
 import sys
 import time
 from pathlib import Path
@@ -130,6 +131,84 @@ def _backend(tmp_path, helper=None):
     return api, auth, backend
 
 
+_CREDENTIAL_KEYS = ("ua", "ssecurity", "userId", "cUserId", "serviceToken")
+
+
+def _credentials(data) -> bool:
+    return isinstance(data, dict) and all(data.get(key) for key in _CREDENTIAL_KEYS)
+
+
+class DiskAuthAPI:
+    """mijiaAPI stand-in: auth.json is read only in the constructor.
+
+    ``remember=False`` leaves the instance that finished QR with empty
+    auth_data after the file is written, which is what happens when the
+    serving client was built before the file existed and never reloads it.
+    ``probe_fails=True`` keeps ``available`` false even when the keys are
+    loaded, which is ``check_new_msg`` throwing. Device calls still work.
+    """
+
+    def __init__(self, path: str, *, probe_fails: bool = False, remember: bool = False):
+        self.path = Path(path)
+        self.probe_fails = probe_fails
+        self.remember = remember
+        self.auth_data: dict = {}
+        self._inner = FakeAPI()
+        if self.path.is_file():
+            loaded = json.loads(self.path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                self.auth_data = loaded
+
+    @property
+    def available(self) -> bool:
+        if not _credentials(self.auth_data):
+            return False
+        return not self.probe_fails
+
+    def _get_qr_login_data(self):
+        return self._inner._get_qr_login_data()
+
+    def _complete_qr_login(self, _data):
+        payload = {
+            "ua": "Android",
+            "ssecurity": "sec",
+            "userId": "123456789",
+            "cUserId": "cuser",
+            "serviceToken": "token",
+            "serviceToken_SL": None,
+            "sdkVersion_SL": None,
+        }
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(json.dumps(payload), encoding="utf-8")
+        if self.remember:
+            self.auth_data = dict(payload)
+        return payload
+
+    def __getattr__(self, name):
+        if not _credentials(self.auth_data):
+            raise AttributeError(name)
+        return getattr(self._inner, name)
+
+
+def _disk_backend(tmp_path: Path, *, probe_fails: bool, remember: bool):
+    auth = tmp_path / "auth.json"
+    made: list[DiskAuthAPI] = []
+
+    def factory(path: str):
+        api = DiskAuthAPI(path, probe_fails=probe_fails, remember=remember)
+        made.append(api)
+        return api
+
+    backend = LiveBackend(
+        auth,
+        api_factory=factory,
+        spec_loader=_specs,
+        helper_builder=lambda *_args: None,
+        helper_timeout=5,
+    )
+    return made, auth, backend
+
+
 def _login(client: TestClient):
     assert client.post("/api/auth/qr").json()["qrUrl"].endswith("qr.png")
     for _ in range(50):
@@ -173,6 +252,43 @@ def test_live_qr_controls_and_honest_camera_error(tmp_path):
         assert "局域网" in body["note"]
         assert client.post("/api/auth/logout").json()["removedAuthFile"] is True
         assert not auth.exists()
+
+
+def test_qr_login_then_devices_reloads_auth_saved_by_a_stale_client(tmp_path):
+    made, auth, backend = _disk_backend(tmp_path, probe_fails=False, remember=False)
+    with TestClient(create_app(backend=backend)) as client:
+        assert client.get("/api/devices").status_code == 401
+        _login(client)
+        session = client.get("/api/session").json()
+        assert session["authenticated"] is True
+        assert session["account"] == "12···89"
+        assert session["mode"] == "live"
+        listed = client.get("/api/devices")
+        assert listed.status_code == 200, listed.text
+        assert listed.json()["homes"]
+        assert client.get("/api/scenes").status_code == 200
+        assert client.get("/api/xiaoai/speakers").status_code == 200
+    saved = json.loads(auth.read_text(encoding="utf-8"))
+    assert _credentials(saved)
+    assert saved["serviceToken_SL"] is None
+    assert made[0].available is False
+    assert len(made) >= 2
+    assert made[-1].available is True
+
+
+def test_valid_auth_file_is_not_rejected_when_available_probe_fails(tmp_path):
+    made, _auth, backend = _disk_backend(tmp_path, probe_fails=True, remember=True)
+    with TestClient(create_app(backend=backend)) as client:
+        _login(client)
+        assert made
+        assert all(api.available is False for api in made)
+        assert client.get("/api/devices").status_code == 200
+        assert client.get("/api/scenes").status_code == 200
+        speakers = client.get("/api/xiaoai/speakers")
+        assert speakers.status_code == 200, speakers.text
+        count = len(made)
+        assert client.get("/api/devices").status_code == 200
+        assert len(made) == count
 
 
 def test_live_helper_proxies_loopback_mjpeg(tmp_path):

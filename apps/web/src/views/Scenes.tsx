@@ -1,14 +1,22 @@
 import { useEffect, useState } from "react";
-import { ApiError, api } from "../api";
+import { ApiError, api, isUnauthenticated } from "../api";
 import type { Scene } from "../types";
 
-export function Scenes() {
+export function Scenes({ onAuthLost }: { onAuthLost: () => void }) {
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
-    api.scenes().then((payload) => setScenes(payload.scenes)).catch((err: unknown) => setError(err instanceof ApiError ? err.message : "场景列表失败"));
+    api.scenes()
+      .then((payload) => setScenes(payload.scenes))
+      .catch((err: unknown) => {
+        if (isUnauthenticated(err)) {
+          onAuthLost();
+          return;
+        }
+        setError(err instanceof ApiError ? err.message : "场景列表失败");
+      });
   }, []);
 
   return (

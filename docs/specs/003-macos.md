@@ -20,7 +20,7 @@ On Darwin the same script:
 
 The packaged executable looks for `mijia-api` beside itself (`Contents/MacOS/mijia-api`). On launch it starts that binary bound to `127.0.0.1:8787` and the window calls that origin. On quit it signals the sidecar process group. If `/api/health` already returns MijiaDesktop, the shell reuses that process and leaves it running. Stdout goes to `~/Library/Logs/MijiaDesktop/api.log`.
 
-Mode defaults to mock so the first open works offline. Live QR stays available from the login screen and 设置. `MIJIA_DESKTOP_MODE` overrides `~/.config/mijia-desktop/mode`.
+The sidecar always uses the real Mi Home account. The login screen is the Mi Home QR. `MIJIA_DESKTOP_MODE` does not change that.
 
 CSP allows the loopback API plus `http:` / `https:` images and media so a Xiaomi QR image and a LAN or HTTPS camera URL can load inside the webview. Camera helper binaries are still chosen with `MIJIA_DESKTOP_CAMERA_HELPER` or `MIJIA_DESKTOP_MICAM_JAR`. They are not inside the DMG. The sidecar prepends Homebrew and `/usr/local/bin` to `PATH` so a user-installed ffmpeg can be found when the app is launched from Finder.
 

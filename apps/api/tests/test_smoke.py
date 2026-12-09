@@ -6,11 +6,12 @@ from PIL import Image
 from mijia_desktop.controls import group_devices, validate_property_value
 from mijia_desktop.errors import DeskError
 from mijia_desktop.main import create_app
+from mijia_desktop.mock_backend import MockBackend
 from mijia_desktop.mock_data import SPECS
 
 
 def _client():
-    return TestClient(create_app(mode="mock"))
+    return TestClient(create_app(backend=MockBackend()))
 
 
 def _login(client: TestClient) -> TestClient:
