@@ -310,6 +310,27 @@ def test_live_helper_proxies_loopback_mjpeg(tmp_path):
         client.delete("/api/cameras/cam-1/session")
 
 
+def test_helper_audio_line_after_stream_is_kept(tmp_path):
+    script = tmp_path / "split_helper.py"
+    script.write_text(
+        "import time\n"
+        "print('STREAM http://127.0.0.1:9/stream.mjpeg', flush=True)\n"
+        "time.sleep(0.15)\n"
+        "print('AUDIO http://127.0.0.1:9/audio.mp3', flush=True)\n"
+        "time.sleep(2)\n",
+        encoding="utf-8",
+    )
+    from mijia_desktop.experimental.relay import start_helper
+
+    helper = start_helper([sys.executable, "-u", str(script)], timeout=3)
+    try:
+        assert helper.stream_url.endswith("/stream.mjpeg")
+        assert helper.audio_url is not None
+        assert helper.audio_url.endswith("/audio.mp3")
+    finally:
+        helper.stop()
+
+
 def test_relay_contract_and_source_boundary(monkeypatch, tmp_path):
     try:
         parse_announcement("STREAM http://203.0.113.8/cam.ts")

@@ -125,7 +125,11 @@ def test_product_ignores_mock_mode_file_and_env(tmp_path: Path, monkeypatch):
         body = client.get("/api/meta").json()
         assert body["mode"] == "live"
         assert "serviceToken" not in body
-        assert client.post("/api/mode", json={"mode": "mock"}).status_code == 404
+        rejected = client.post("/api/mode", json={"mode": "mock"})
+        # 404 with no web build. 405 when the packaged UI is mounted at / and
+        # StaticFiles refuses the POST. Either way the mode does not change.
+        assert rejected.status_code in (404, 405)
+        assert client.get("/api/meta").json()["mode"] == "live"
         session = client.get("/api/session").json()
         assert session["authenticated"] is False
         assert session["mode"] == "live"

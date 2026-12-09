@@ -30,4 +30,6 @@ Demo mode is gone from the UI, the mode endpoint, and the default process. The i
 
 Browser check against a local stub (no Xiaomi): login has no demo controls; after the stub session becomes authenticated the device card, scenes, and settings render, and the pill reads 已登录 22···31. When session says authenticated but devices return 401, the UI leaves the shell and shows the QR screen again.
 
+The first CI run failed `test_live_helper_proxies_loopback_mjpeg` because the helper reader returned on the STREAM line and sometimes missed the AUDIO line printed immediately after. It now keeps reading for half a second. A test prints those lines 150ms apart.
+
 Still needs a human on a Mac: scan a real QR in the packaged app and confirm the device list loads without restarting the sidecar.
